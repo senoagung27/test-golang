@@ -135,3 +135,13 @@ Tanpa worker atau Redis mati, debit pengirim bisa sudah terjadi tetapi penerima 
 
 ## Lisensi
 
+Sesuai kebijakan pemilik repositori / tugas pengumpulan.
+
+---
+
+## Kontribusi (branch & pull request)
+
+1. Buat branch dari `main`: `git checkout main && git pull && git checkout -b feature/nama-fitur`
+2. Commit perubahan, push: `git push -u origin feature/nama-fitur`
+3. Buka **Pull Request** ke `main` di GitHub ([Compare & pull request](https://github.com/senoagung27/test-golang/compare)).
+
