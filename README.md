@@ -126,4 +126,3 @@ Tanpa worker atau Redis mati, debit pengirim bisa sudah terjadi tetapi penerima 
 
 ## Lisensi
 
-Sesuai kebijakan pemilik repositori / tugas pengumpulan.
