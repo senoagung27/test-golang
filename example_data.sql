@@ -4,6 +4,11 @@
 --
 -- Load:
 --   psql "postgres://api:api@localhost:5432/wallet?sslmode=disable" -f example_data.sql
+--
+-- Docker + GORM (AutoMigrate di koneksi pertama, lalu pernyataan SQL ini):
+--   docker compose --profile example run --rm load-example
+-- Lokal:
+--   go run ./cmd/loadexample -f example_data.sql
 
 INSERT INTO users (id, first_name, last_name, phone_number, address, pin_hash, balance, created_at, updated_at)
 VALUES
