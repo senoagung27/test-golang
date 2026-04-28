@@ -92,5 +92,19 @@ services:
     profiles:
       - seed
 
+  # Muat example_data.sql: GORM AutoMigrate lalu eksekusi SQL. docker compose --profile example run --rm load-example
+  load-example:
+    build: .
+    command: ["/app/loadexample", "-f", "/app/example_data.sql"]
+    environment:
+      DATABASE_URL: postgres://api:api@postgres:5432/wallet?sslmode=disable
+    volumes:
+      - ./example_data.sql:/app/example_data.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - example
+
 volumes:
   pgdata:

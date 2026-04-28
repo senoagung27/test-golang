@@ -62,15 +62,23 @@ Pastikan **api** dan **worker** sama-sama berjalan agar transfer ke penerima sel
 
 ### Data contoh
 
-1. **SQL** — `example_data.sql` (contoh user/spec; jalankan setelah skema ada, mis. setelah API sekali jalan atau migrasi):
-   ```bash
-   psql "postgres://api:api@localhost:5432/wallet?sslmode=disable" -f example_data.sql
-   ```
+1. **`example_data.sql` (Guntur / Budi, PIN `123456`)**  
+   - **GORM + Docker** (skema dari AutoMigrate, lalu eksekusi SQL):
+     ```bash
+     docker compose up -d postgres
+     docker compose --profile example run --rm load-example
+     ```
+   - **Lokal:** `go run ./cmd/loadexample -f example_data.sql` (pastikan `DATABASE_URL` di `.env`).  
+   - **Langsung psql:**
+     ```bash
+     psql "postgres://api:api@localhost:5432/wallet?sslmode=disable" -f example_data.sql
+     ```
+
 2. **Seed Go (100 baris per tabel)** — mengosongkan tabel terkait lalu mengisi dummy:
    ```bash
    docker compose --profile seed run --rm seed
    ```
-   Atau: `go run ./cmd/seed -wipe` dengan `DATABASE_URL` yang benar. **PIN user seed:** `123456` (nomor `080000000000`–`080000000099`).
+   Atau: `go run ./cmd/seed -wipe`. **PIN user seed:** `123456` (nomor `080000000000`–`080000000099`).
 
 ### Postman
 
@@ -100,10 +108,11 @@ go test ./...
 ## Struktur proyek (ringkas)
 
 ```
-cmd/api/        # server HTTP + embed OpenAPI / Swagger UI
-cmd/worker/     # konsumen antrean transfer (Redis)
-cmd/seed/       # dummy data (opsional)
-internal/       # config, database, handlers, middleware, models, queue, worker, …
+cmd/api/         # server HTTP + embed OpenAPI / Swagger UI
+cmd/worker/      # konsumen antrean transfer (Redis)
+cmd/seed/        # dummy data (opsional)
+cmd/loadexample/ # muat example_data.sql (AutoMigrate + SQL via GORM)
+internal/        # config, database, handlers, middleware, models, queue, worker, …
 migrations/     # SQL referensi
 nginx/          # reverse proxy ke Compose `api`
 pgadmin/        # servers.json + pgpass untuk pgAdmin
