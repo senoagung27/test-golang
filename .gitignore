@@ -1,0 +1,10 @@
+.env
+.idea
+.vscode
+bin/
+dist/
+*.log
+# Binaries built locally at repo root (no extension)
+/api
+/worker
+/seed

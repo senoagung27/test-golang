@@ -1,0 +1,224 @@
+{
+  "info": {
+    "name": "Wallet API",
+    "description": "Koleksi untuk Wallet API (register, login JWT, top-up, pay, transfer, transactions, profile). Set environment **Wallet API — Local** dan jalankan Register User A/B lalu Login User A.\n\n- **Swagger UI:** `GET {{baseUrl}}/swagger`\n- **OpenAPI:** `GET {{baseUrl}}/openapi.yaml`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register User A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "if (j && j.result && j.result.user_id) {",
+                  "  pm.environment.set('user_a_id', j.result.user_id);",
+                  "  pm.test('Saved user_a_id', () => true);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Budi\",\n  \"last_name\": \"Santoso\",\n  \"phone_number\": \"{{phone_user_a}}\",\n  \"address\": \"Jl. Merdeka No. 1, Jakarta\",\n  \"pin\": \"{{pin}}\"\n}"
+            },
+            "url": "{{baseUrl}}/register",
+            "description": "Registrasi pengguna pertama. `user_a_id` disimpan ke environment dari `result.user_id`."
+          }
+        },
+        {
+          "name": "Register User B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "if (j && j.result && j.result.user_id) {",
+                  "  pm.environment.set('user_b_id', j.result.user_id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Siti\",\n  \"last_name\": \"Rahayu\",\n  \"phone_number\": \"{{phone_user_b}}\",\n  \"address\": \"Jl. Sudirman No. 10\",\n  \"pin\": \"{{pin}}\"\n}"
+            },
+            "url": "{{baseUrl}}/register",
+            "description": "Registrasi penerima transfer. `user_b_id` untuk body **Transfer**."
+          }
+        },
+        {
+          "name": "Login User A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.code === 200);",
+                  "if (j && j.result && j.result.access_token) {",
+                  "  pm.environment.set('access_token', j.result.access_token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"{{phone_user_a}}\",\n  \"pin\": \"{{pin}}\"\n}"
+            },
+            "url": "{{baseUrl}}/login",
+            "description": "Menyimpan `access_token` ke environment untuk request bersertifikat."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Top Up",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500000\n}"
+            },
+            "url": "{{baseUrl}}/topup"
+          }
+        },
+        {
+          "name": "Pay",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 25000,\n  \"remarks\": \"Pembelian pulsa\"\n}"
+            },
+            "url": "{{baseUrl}}/pay"
+          }
+        },
+        {
+          "name": "Transfer to User B",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_user\": \"{{user_b_id}}\",\n  \"amount\": 100000,\n  \"remarks\": \"Patungan makan\"\n}"
+            },
+            "url": "{{baseUrl}}/transfer",
+            "description": "`target_user` harus UUID dari **Register User B** (`user_b_id`). Top up dulu User A jika saldo kurang."
+          }
+        },
+        {
+          "name": "List Transactions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{baseUrl}}/transactions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "item": [
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Budi\",\n  \"last_name\": \"Santoso Updated\",\n  \"address\": \"Jl. Thamrin No. 5\"\n}"
+            },
+            "url": "{{baseUrl}}/profile"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Monitor",
+      "item": [
+        {
+          "name": "Dashboard HTML",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dashboard"
+          }
+        },
+        {
+          "name": "Queue Status JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/monitor/queue"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Docs",
+      "item": [
+        {
+          "name": "OpenAPI YAML",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/openapi.yaml"
+          }
+        },
+        {
+          "name": "Swagger UI (open in browser)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/swagger"
+          }
+        }
+      ]
+    }
+  ]
+}

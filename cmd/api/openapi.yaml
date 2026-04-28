@@ -1,0 +1,637 @@
+openapi: 3.0.3
+info:
+  title: Wallet API
+  description: |
+    REST API dompet digital — registrasi, login (JWT), top-up, bayar, transfer (antre Redis), transaksi, dan profil.
+    Dokumentasi interaktif di `/swagger` (Swagger UI). Spesifikasi mentah di `/openapi.yaml`.
+  version: "1.0.0"
+
+servers:
+  - url: /
+    description: Sama dengan host aplikasi (mis. http://localhost:8080 via nginx)
+
+tags:
+  - name: auth
+    description: Registrasi dan login
+  - name: wallet
+    description: Operasi saldo (memerlukan JWT)
+  - name: profile
+    description: Profil pengguna
+  - name: monitor
+    description: Monitoring antrean transfer (opsional)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token dari `POST /login` → field `result.access_token`
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: "Invalid body"
+
+    SuccessStatus:
+      type: string
+      enum: [SUCCESS]
+      example: SUCCESS
+
+    RegisterRequest:
+      type: object
+      required: [first_name, last_name, phone_number, pin]
+      properties:
+        first_name:
+          type: string
+          example: "Budi"
+        last_name:
+          type: string
+          example: "Santoso"
+        phone_number:
+          type: string
+          example: "081234567890"
+        address:
+          type: string
+          example: "Jl. Merdeka No. 1, Jakarta"
+        pin:
+          type: string
+          description: PIN akan di-hash di server
+          example: "123456"
+
+    RegisterResult:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone_number:
+          type: string
+        address:
+          type: string
+        created_date:
+          type: string
+          description: Format lokal API — "2006-01-02 15:04:05"
+          example: "2026-04-28 10:30:00"
+
+    RegisterResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          $ref: "#/components/schemas/RegisterResult"
+
+    LoginRequest:
+      type: object
+      required: [phone_number, pin]
+      properties:
+        phone_number:
+          type: string
+          example: "081234567890"
+        pin:
+          type: string
+          example: "123456"
+
+    LoginResult:
+      type: object
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+
+    LoginResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          $ref: "#/components/schemas/LoginResult"
+
+    TopUpRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 100000
+
+    TopUpResult:
+      type: object
+      properties:
+        top_up_id:
+          type: string
+          format: uuid
+        amount_top_up:
+          type: integer
+          format: int64
+        balance_before:
+          type: integer
+          format: int64
+        balance_after:
+          type: integer
+          format: int64
+        created_date:
+          type: string
+          example: "2026-04-28 10:30:00"
+
+    TopUpResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          $ref: "#/components/schemas/TopUpResult"
+
+    PayRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 50000
+        remarks:
+          type: string
+          example: "Pembelian pulsa"
+
+    PayResult:
+      type: object
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        remarks:
+          type: string
+        balance_before:
+          type: integer
+          format: int64
+        balance_after:
+          type: integer
+          format: int64
+        created_date:
+          type: string
+
+    PayResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          $ref: "#/components/schemas/PayResult"
+
+    TransferRequest:
+      type: object
+      required: [target_user, amount]
+      properties:
+        target_user:
+          type: string
+          format: uuid
+          description: UUID pengguna penerima (bukan nomor telepon)
+          example: "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 25000
+        remarks:
+          type: string
+          example: "Patungan makan"
+
+    TransferResult:
+      type: object
+      properties:
+        transfer_id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        remarks:
+          type: string
+        balance_before:
+          type: integer
+          format: int64
+        balance_after:
+          type: integer
+          format: int64
+        created_date:
+          type: string
+
+    TransferResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          $ref: "#/components/schemas/TransferResult"
+
+    TransactionItem:
+      type: object
+      properties:
+        transfer_id:
+          type: string
+          format: uuid
+          nullable: true
+        payment_id:
+          type: string
+          format: uuid
+          nullable: true
+        top_up_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          example: SUCCESS
+        user_id:
+          type: string
+          format: uuid
+        transaction_type:
+          type: string
+          description: CREDIT atau DEBIT
+          enum: [CREDIT, DEBIT]
+        amount:
+          type: integer
+          format: int64
+        remarks:
+          type: string
+        balance_before:
+          type: integer
+          format: int64
+        balance_after:
+          type: integer
+          format: int64
+        created_date:
+          type: string
+
+    TransactionsResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionItem"
+
+    ProfileUpdateRequest:
+      type: object
+      description: Hanya field yang dikirim (non-kosong) yang diupdate
+      properties:
+        first_name:
+          type: string
+          example: "Budi"
+        last_name:
+          type: string
+          example: "Santoso"
+        address:
+          type: string
+          example: "Jl. Sudirman No. 10"
+
+    ProfileResult:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+        last_name:
+          type: string
+        address:
+          type: string
+        updated_date:
+          type: string
+
+    ProfileResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status:
+          $ref: "#/components/schemas/SuccessStatus"
+        result:
+          $ref: "#/components/schemas/ProfileResult"
+
+    MonitorQueueResponse:
+      type: object
+      properties:
+        queue:
+          type: string
+          example: transfer_jobs
+        depth:
+          type: integer
+          format: int64
+          nullable: true
+        pending_transfers:
+          type: integer
+          format: int64
+        error:
+          type: string
+          description: Ada jika Redis tidak tersedia atau error
+      additionalProperties: true
+
+paths:
+  /register:
+    post:
+      tags: [auth]
+      summary: Registrasi pengguna baru
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+        "400":
+          description: Body tidak valid atau nomor sudah terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /login:
+    post:
+      tags: [auth]
+      summary: Login (JWT access + refresh)
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Body tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: Nomor atau PIN salah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /topup:
+    post:
+      tags: [wallet]
+      summary: Top-up saldo
+      operationId: topup
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopUpRequest"
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopUpResponse"
+        "400":
+          description: Body tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /pay:
+    post:
+      tags: [wallet]
+      summary: Pembayaran (debit)
+      operationId: pay
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayRequest"
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayResponse"
+        "400":
+          description: Body tidak valid atau saldo tidak cukup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /transfer:
+    post:
+      tags: [wallet]
+      summary: Transfer ke pengguna lain (debit langsung, kredit via worker)
+      operationId: transfer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferRequest"
+      responses:
+        "200":
+          description: Berhasil (transfer masuk antrean untuk penerima)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResponse"
+        "400":
+          description: Validasi gagal, saldo tidak cukup, atau target tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server / antrean gagal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /transactions:
+    get:
+      tags: [wallet]
+      summary: Daftar transaksi pengguna login
+      operationId: listTransactions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionsResponse"
+        "401":
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /profile:
+    put:
+      tags: [profile]
+      summary: Update profil (nama, alamat)
+      operationId: updateProfile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdateRequest"
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "400":
+          description: Body tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /dashboard:
+    get:
+      tags: [monitor]
+      summary: Dashboard HTML monitor transfer (jika MONITOR_DASHBOARD=true)
+      operationId: dashboard
+      responses:
+        "200":
+          description: Halaman HTML
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          description: Fitur monitor dimatikan
+        "500":
+          description: Kesalahan server
+
+  /monitor/queue:
+    get:
+      tags: [monitor]
+      summary: Metrik kedalaman antrean Redis dan jumlah transfer PENDING
+      operationId: monitorQueue
+      responses:
+        "200":
+          description: JSON metrik
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitorQueueResponse"
+        "500":
+          description: Kesalahan server

@@ -1,0 +1,96 @@
+services:
+  # DB protocol only — not a browser URL (use pgadmin on port 5050 for web UI).
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: api
+      POSTGRES_PASSWORD: api
+      POSTGRES_DB: wallet
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U api -d wallet"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Web UI: http://localhost:5050 — setelah login, buka Servers → postgres (wallet) → Databases → wallet
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      # Muat ulang servers.json tiap start (dev); tanpa ini impor hanya sekali saat DB pgAdmin pertama kali dibuat.
+      PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
+    ports:
+      - "5050:80"
+    volumes:
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - ./pgadmin/pgpass:/pgadmin4/pgpass:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  api:
+    build: .
+    command: ["/app/api"]
+    expose:
+      - "8080"
+    environment:
+      DATABASE_URL: postgres://api:api@postgres:5432/wallet?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: change-me-in-production
+      HTTP_PORT: "8080"
+      TRANSFER_QUEUE_KEY: transfer_jobs
+      MONITOR_DASHBOARD: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker:
+    build: .
+    command: ["/app/worker"]
+    environment:
+      DATABASE_URL: postgres://api:api@postgres:5432/wallet?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: change-me-in-production
+      TRANSFER_QUEUE_KEY: transfer_jobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # Dummy data (100 baris per tabel). Jalankan: docker compose --profile seed run --rm seed
+  seed:
+    build: .
+    command: ["/app/seed", "-wipe"]
+    environment:
+      DATABASE_URL: postgres://api:api@postgres:5432/wallet?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - seed
+
+volumes:
+  pgdata:
